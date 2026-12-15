@@ -4,7 +4,7 @@ A flower made of words. A feeling shared in 117 languages.
 
 [Live experience](https://love-words-flower-rust.vercel.app) · [Original source](https://github.com/Argupta99/creative-code-reels)
 
-![A rose composed of love letters](docs/preview.jpg)
+[▶ Watch the 25-second film — with music](https://love-words-flower-rust.vercel.app/demo.mp4)
 
 A cinematic WebGL experience: glowing words gather into a growing bud, petals unfold, and the camera discovers **Anh yêu em** and **I Love You** before spiraling up the stem. A quiet closing thought brings the journey home.
 
@@ -19,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://127.0.0.1:5175**. Choose **Begin with music** or **Watch silently**. Use **Sound** to toggle music and **Replay** (or **R**) to begin again. After the sequence, drag to orbit and scroll to zoom.
+Open **http://127.0.0.1:5175**. Tap **A little something for you ♡** to begin with music. Use **Sound** to toggle music and **Replay** (or **R**) to begin again. After the sequence, drag to orbit and scroll to zoom.
 
 ### Build & share
 
@@ -32,7 +32,9 @@ The included `love-flower-standalone.html` also opens directly in a modern brows
 
 ### Make it yours
 
-Camera choreography lives in `src/animations/growthTimeline.js`; flower layout and colors in `src/utils/petalCoordinates.js`. Replace `src/assets/music.mp3` with audio you have permission to share. The soundtrack starts after a click and loops during playback.
+Camera choreography lives in `src/animations/growthTimeline.js`; flower layout and colors in `src/utils/petalCoordinates.js`.
+
+The soundtrack plays three songs in order, with matched loudness and 1.5-second crossfades, including the return to the first song. To use your own music, replace `music.mp3`, `music1.mp3`, and `music2.mp3` in `src/assets/`, then run `python tools/build_soundtrack.py` (requires FFmpeg). Playback starts after a click and repeats continuously.
 
 ### Credits
 

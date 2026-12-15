@@ -6,7 +6,7 @@ import { buildAtlas } from './utils/textAtlas'
 import { buildFlower } from './utils/petalCoordinates'
 import Experience from './components/Experience'
 import Quote from './love/Quote'
-import musicUrl from './assets/music.mp3?url'
+import musicUrl from './assets/soundtrack.mp3?url'
 
 // Press R to replay the growth and closing caption together.
 export default function App() {
@@ -27,9 +27,9 @@ export default function App() {
       setAudioMessage('Sound could not start. Tap Sound to try again.')
     })
   }
-  const begin = (withMusic) => {
+  const begin = () => {
     if (!data) return
-    if (withMusic) playMusic()
+    playMusic()
     setStarted(true)
   }
   const replay = () => {
@@ -71,10 +71,9 @@ export default function App() {
       <div className="welcome">
         <p className="welcome-eyebrow">117 languages. One feeling.</p>
         <h1>Love, in every language.</h1>
-        <button className="begin-button" disabled={!data} onClick={() => begin(true)}>
-          {data ? 'Begin with music' : 'Preparing the bloom…'}
+        <button className="begin-button" disabled={!data} onClick={begin}>
+          {data ? 'A little something for you ♡' : 'Preparing something special…'}
         </button>
-        <button className="silent-button" disabled={!data} onClick={() => begin(false)}>Watch silently</button>
       </div>
     ) : (
       <div className="playback-controls">
