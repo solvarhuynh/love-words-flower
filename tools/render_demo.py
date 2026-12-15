@@ -34,8 +34,10 @@ with tempfile.TemporaryDirectory(prefix='flower-demo-') as temp:
                 const url = performance.getEntriesByType('resource').map(r => r.name)
                     .find(u => u.includes('/gsap.js'));
                 const {gsap} = await import(url);
+                const {DURATION} = await import('/src/animations/growthTimeline.js');
+                window.demoDuration = DURATION;
                 window.demoTimeline = gsap.globalTimeline.getChildren()
-                    .find(t => Math.abs(t.duration() - 38.4) < 0.01);
+                    .find(t => Math.abs(t.duration() - DURATION) < 0.01);
                 if (!window.demoTimeline) throw new Error('Flower timeline not ready');
                 const fiberUrl = performance.getEntriesByType('resource').map(r => r.name)
                     .find(u => u.includes('/@react-three_fiber.js'));
@@ -46,10 +48,11 @@ with tempfile.TemporaryDirectory(prefix='flower-demo-') as temp:
                 });
                 document.querySelector('.playback-controls').style.display = 'none';
             }''')
+            duration = page.evaluate('window.demoDuration')
             for frame in range(FPS * SECONDS):
                 film_time = frame / FPS
                 # Shorten assembly, preserve the phrase shots, hold the closing quote.
-                scene_time = film_time * 2.5 if film_time < 8 else min(38.4, 20 + (film_time - 8) * 18.4 / 15)
+                scene_time = film_time * 18.1 / 8 if film_time < 8 else min(duration, 18.1 + (film_time - 8) * (duration - 18.1) / 15)
                 page.evaluate('''async t => {
                     window.demoTimeline.time(t, false);
                     window.demoUniforms.uTime.value = t;

@@ -1,8 +1,9 @@
 import gsap from 'gsap'
 import * as THREE from 'three'
 import { STEM } from '../utils/petalCoordinates'
+import { sampleCameraPath } from './cameraPath'
 
-export const DURATION = 38.4
+export const DURATION = 35.2
 const nearestAngle = (value, previous) => previous + ((value - previous + 540) % 360) - 180
 
 /** Keep the opening, compress the final petals, then follow the featured words. */
@@ -15,7 +16,7 @@ export function createGrowthTimeline(u, cam, { onComplete, quote, shots } = {}) 
   for (const [k, value] of Object.entries(initial)) u[k].value = value
   Object.assign(cam, { radius: 3.5, az: 12, el: 8, roll: 0, macro: 0, sway: 0,
     follow: 1, tx: 0, ty: 1.2, tz: 0, direct: 0, ex: 0, ey: 0, ez: 0,
-    stemMode: 0, stemT: 0.035, stemLook: 0, stemAz: shots.english.az, stemRadius: 1.05 })
+    stemMode: 0, stemT: 0.065, stemLook: 0.14, stemAz: shots.english.az, stemRadius: 1.05 })
   if (quote?.current) quote.current.style.opacity = '0'
   const caption = { opacity: 0 }
   // Advance on the scene render clock, immediately before camera and materials.
@@ -40,47 +41,90 @@ export function createGrowthTimeline(u, cam, { onComplete, quote, shots } = {}) 
     tl.to(cam, { ...next, duration, ease }, at)
   }
   move(0, 10, { radius: 6.8, az: 18, el: 12 })
-  move(10, 10, { radius: 7.8, az: 48, el: 52 })
+  const orbitEase = (t) => t * t * (2 - t)
+  move(10, 8.1, { radius: 7.8, az: 48, el: 52 }, orbitEase)
   const DEG = Math.PI / 180
   const eyeAt = (shot, radius = shot.radius) => ({
     ex: shot.tx + radius * Math.cos(shot.el * DEG) * Math.sin(shot.az * DEG),
     ey: shot.ty + radius * Math.sin(shot.el * DEG),
     ez: shot.tz + radius * Math.cos(shot.el * DEG) * Math.cos(shot.az * DEG),
   })
-  const vietnamese = { ...shots.vietnamese, radius: shots.vietnamese.radius * 1.3 }
-  // Seed the direct path at the exact end of the opening orbit. This branch is
-  // blended in continuously, so acquiring a phrase does not cut the camera.
-  Object.assign(cam, eyeAt({ tx: u.uHeadBase.value.x, ty: u.uHeadBase.value.y + 0.8,
-    tz: u.uHeadBase.value.z, az: 48, el: 52, radius: 7.8 }))
-  move(20, 1.8, { ...vietnamese, ...eyeAt(vietnamese), direct: 1,
-    follow: 0, macro: 1 })
-  // One short reading beat per sentence; travel straight through the petal to
-  // the leaf without a separate retreat, staging shot or extra search pause.
-  move(22.7, 2.1, { ...shots.english, ...eyeAt(shots.english), macro: 1 })
-  // A deliberate edit from the leaf to the base, requested instead of a descent.
-  tl.set(cam, { stemMode: 1, roll: 0, macro: 0, sway: 0 }, 25.8)
-  // stemAz deliberately bypasses nearestAngle: a full 450-degree rising spiral.
-  move(26, 6, { stemT: 0.82, stemAz: shots.english.az + 450, stemRadius: 1.05 })
-  move(26, 1.2, { stemLook: 0.14 })
+  const railValues = (shot, radius, roll = shot.roll) => ({
+    ...eyeAt(shot, radius), tx: shot.tx, ty: shot.ty, tz: shot.tz,
+    roll, macro: 1, sway: shot.sway,
+  })
+  const pushVelocity = (shot, speed) => {
+    const near = eyeAt(shot, 0), far = eyeAt(shot, speed)
+    return { ex: near.ex - far.ex, ey: near.ey - far.ey, ez: near.ez - far.ez }
+  }
+  const openingAt = (time) => {
+    const f = orbitEase((time - 10) / 8.1)
+    return { tx: u.uHeadBase.value.x, tz: u.uHeadBase.value.z,
+      ty: u.uHeadBase.value.y + 0.3 + 0.5 * (0.08 + 0.92 * (time - 0.4) / 19.6),
+      radius: 6.8 + f, az: 18 + 30 * f, el: 12 + 40 * f }
+  }
+  const opening = openingAt(18.1)
+  const seed = { ...railValues(opening, opening.radius, 0), macro: 0, sway: 0 }
+  const before = railValues(openingAt(18.09), openingAt(18.09).radius, 0)
+  const openingVelocity = Object.fromEntries(['ex', 'ey', 'ez', 'tx', 'ty', 'tz']
+    .map((key) => [key, (seed[key] - before[key]) / 0.01]))
+  const viRoll = nearestAngle(shots.vietnamese.roll, 0)
+  const enRoll = nearestAngle(shots.english.roll, viRoll)
+  // Approach at ~80% bloom, then keep a gentle push during both reading beats.
+  // One world-space path avoids the old spherical/direct blend and stop/restart.
+  const phrases = [
+    { time: 18.1, values: seed, velocity: openingVelocity },
+    { time: 20.1, values: railValues(shots.vietnamese, shots.vietnamese.radius * 1.3, viRoll),
+      velocity: pushVelocity(shots.vietnamese, 0.1) },
+    { time: 20.65, values: railValues(shots.vietnamese, shots.vietnamese.radius * 1.3 - 0.055, viRoll),
+      velocity: pushVelocity(shots.vietnamese, 0.1) },
+    { time: 22.45, values: railValues(shots.english, shots.english.radius * 1.04, enRoll),
+      velocity: pushVelocity(shots.english, 0.1) },
+    { time: 23.1, values: railValues(shots.english, shots.english.radius * 1.04 - 0.065, enRoll),
+      velocity: pushVelocity(shots.english, 0.1) },
+  ]
+  Object.assign(cam, seed)
+  // Only the hidden direct eye is seeded before 18.1; retain opening follow.
+  Object.assign(cam, { tx: 0, ty: 1.2, tz: 0, macro: 0, sway: 0 })
+  tl.set(cam, { direct: 1, follow: 0 }, 18.1)
+  // Cut straight into a moving spiral: no base hold, ease-in or ground clamp.
+  tl.set(cam, { stemMode: 1, roll: 0, macro: 0, sway: 0 }, 23.1)
+  move(23.1, 5.7, { stemT: 0.82, stemAz: shots.english.az + 450 }, 'none')
   const curve = new THREE.CubicBezierCurve3(STEM.P0, STEM.P1, STEM.P2, STEM.P3)
   const top = curve.getPoint(0.82)
   const endAz = (shots.english.az + 450) * DEG
-  // Prepare the hidden direct branch during the spiral so the exit starts at
-  // the receptacle, rather than returning towards the previous leaf shot.
   const neck = curve.getPoint(0.96)
-  move(26, 6, { ex: top.x + Math.sin(endAz) * 1.05, ey: top.y - 0.12,
-    ez: top.z + Math.cos(endAz) * 1.05, tx: neck.x, ty: neck.y, tz: neck.z })
   const wide = { tx: 0, ty: 3.4, tz: 0, radius: 15.8,
     az: shots.english.az + 485, el: 19 }
-  move(32, 4.4, { ...wide, ...eyeAt(wide), stemMode: 0, macro: 0 })
-  move(36.4, 2, eyeAt({ ...wide, az: wide.az + 4.2 }), 'none')
+  const wideValues = (angle) => ({ ...railValues({ ...wide, az: angle }, wide.radius, 0), macro: 0, sway: 0 })
+  const wideVelocity = (angle) => {
+    const radians = angle * DEG, speed = 2.1 * DEG
+    return { ex: wide.radius * Math.cos(wide.el * DEG) * Math.cos(radians) * speed,
+      ey: 0, ez: -wide.radius * Math.cos(wide.el * DEG) * Math.sin(radians) * speed }
+  }
+  const exit = [
+    { time: 28.8, values: { ex: top.x + Math.sin(endAz) * 1.05, ey: top.y - 0.12,
+      ez: top.z + Math.cos(endAz) * 1.05, tx: neck.x, ty: neck.y, tz: neck.z,
+      roll: 0, macro: 0, sway: 0 } },
+    { time: 33.2, values: wideValues(wide.az), velocity: wideVelocity(wide.az) },
+    { time: DURATION, values: wideValues(wide.az + 4.2), velocity: wideVelocity(wide.az + 4.2) },
+  ]
+  // Keep ascending/turning while the wide branch fades in, instead of braking
+  // at the neck. The final rail matches the free orbit's angular velocity.
+  move(28.8, 1.9, { stemT: 0.98, stemAz: shots.english.az + 545 }, 'sine.out')
+  move(28.8, 4.4, { stemMode: 0 })
+  tl.eventCallback('onUpdate', () => {
+    const time = tl.time()
+    if (time >= 18.1 && time < 23.1) sampleCameraPath(phrases, time, cam)
+    if (time >= 28.8) sampleCameraPath(exit, time, cam)
+  })
 
-  tl.to(u.uFocusVietnamese, { value: 1, duration: 0.45, ease: 'sine.inOut' }, 21.35)
-    .to(u.uFocusVietnamese, { value: 0, duration: 0.4, ease: 'sine.inOut' }, 22.7)
-    .to(u.uFocusEnglish, { value: 1, duration: 0.45, ease: 'sine.inOut' }, 24.35)
-    .to(u.uFocusEnglish, { value: 0, duration: 0.4, ease: 'sine.inOut' }, 25.8)
-    .to(u.uReflection, { value: 1, duration: 2.4, ease: 'sine.inOut' }, 34)
+  tl.to(u.uFocusVietnamese, { value: 1, duration: 0.4, ease: 'sine.inOut' }, 19.7)
+    .to(u.uFocusVietnamese, { value: 0, duration: 0.35, ease: 'sine.inOut' }, 20.65)
+    .to(u.uFocusEnglish, { value: 1, duration: 0.4, ease: 'sine.inOut' }, 22.05)
+    .to(u.uFocusEnglish, { value: 0, duration: 0.3, ease: 'sine.inOut' }, 23.1)
+    .to(u.uReflection, { value: 1, duration: 2.4, ease: 'sine.inOut' }, 30.8)
     .to(caption, { opacity: 1, duration: 1.6, ease: 'sine.out',
-      onUpdate: () => { if (quote?.current) quote.current.style.opacity = String(caption.opacity) } }, 36.8)
+      onUpdate: () => { if (quote?.current) quote.current.style.opacity = String(caption.opacity) } }, 33.6)
   return tl
 }
