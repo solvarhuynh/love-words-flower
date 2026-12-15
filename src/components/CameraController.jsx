@@ -23,6 +23,10 @@ export default function CameraController({ cam, uniforms, free }) {
   const stemLook = useMemo(() => new THREE.Vector3(), [])
   const axisX = useMemo(() => new THREE.Vector3(1, 0, 0), [])
   const axisZ = useMemo(() => new THREE.Vector3(0, 0, 1), [])
+  const turnFrom = useMemo(() => new THREE.Quaternion(), [])
+  const turnTo = useMemo(() => new THREE.Quaternion(), [])
+  const swayRotation = useMemo(() => new THREE.Quaternion(), [])
+  const tiltRotation = useMemo(() => new THREE.Quaternion(), [])
 
   const view = useMemo(() => {
     const values = new URLSearchParams(window.location.search).get('view')?.split(',').map(Number)
@@ -55,8 +59,9 @@ export default function CameraController({ cam, uniforms, free }) {
     eye.sub(target.current).multiplyScalar(fit).add(target.current)
     camera.position.lerp(eye, cam.direct)
     if (cam.stemMode > 0) {
-      curve.getPoint(cam.stemT, stemEye)
-      curve.getPoint(Math.min(1, cam.stemT + cam.stemLook), stemLook)
+      // Distance along the curve keeps the rise even through its curved base.
+      curve.getPointAt(cam.stemT, stemEye)
+      curve.getPointAt(Math.min(1, cam.stemT + cam.stemLook), stemLook)
       // Follow the same local sway as the stem lettering.
       for (const p of [stemEye, stemLook]) {
         const w = Math.min(1.3, p.y / STEM.P3.y) * uniforms.uSway.value
@@ -74,6 +79,18 @@ export default function CameraController({ cam, uniforms, free }) {
     camera.up.set(0, 1, 0).applyAxisAngle(axisX, rx).applyAxisAngle(axisZ, rz)
     camera.lookAt(target.current)
     camera.rotateZ(cam.roll * DEG)
+    if (cam.turnProgress >= 0) {
+      const applySway = (result, rotation, amount) => {
+        const weight = amount * uniforms.uSway.value
+        tiltRotation.setFromAxisAngle(axisX, weight * 0.02 * Math.sin(uniforms.uTime.value * 0.37 + 1.3))
+        swayRotation.setFromAxisAngle(axisZ, weight * 0.028 * Math.sin(uniforms.uTime.value * 0.5))
+          .multiply(tiltRotation)
+        result.copy(rotation).premultiply(swayRotation)
+      }
+      applySway(turnFrom, cam.turnFrom, cam.turnFromSway)
+      applySway(turnTo, cam.turnTo, cam.turnToSway)
+      camera.quaternion.slerpQuaternions(turnFrom, turnTo, cam.turnProgress)
+    }
   })
 
   useEffect(() => {

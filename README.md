@@ -2,9 +2,17 @@
 
 A flower made of words. A feeling shared in 117 languages.
 
-[Live experience](https://love-words-flower-rust.vercel.app) · [Original source](https://github.com/Argupta99/creative-code-reels)
+<p align="center">
+  <a href="https://love-words-flower-rust.vercel.app">
+    <img src="docs/live-experience.svg" alt="Open the live experience ♡" width="250" height="76" />
+  </a>
+</p>
 
-[▶ Watch the 25-second film — with music](https://love-words-flower-rust.vercel.app/demo.mp4)
+<p align="center">
+  <a href="https://github.com/Argupta99/creative-code-reels">Original source · creative-code-reels</a>
+</p>
+
+![Love Words Flower preview](docs/preview.jpg)
 
 A cinematic WebGL experience: glowing words gather into a growing bud, petals unfold, and the camera discovers **Anh yêu em** and **I Love You** before spiraling up the stem. A quiet closing thought brings the journey home.
 
